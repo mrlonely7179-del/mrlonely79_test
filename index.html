@@ -1,0 +1,345 @@
+import React, { useState, useEffect } from 'react';
+import { Book, Smile, Frown, Flame, CloudRain, Sun, Moon, Send, Trash2, Calendar, BarChart2, Plus } from 'lucide-react';
+
+const App = () => {
+  const [inputText, setInputText] = useState('');
+  const [entries, setEntries] = useState([]);
+  const [currentMood, setCurrentMood] = useState(null);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [view, setView] = useState('write'); // 'write', 'history', 'stats'
+
+  // Load from local storage on mount
+  useEffect(() => {
+    const savedEntries = localStorage.getItem('vibeDiaryEntries');
+    if (savedEntries) {
+      setEntries(JSON.parse(savedEntries));
+    }
+  }, []);
+
+  // Save to local storage whenever entries change
+  useEffect(() => {
+    localStorage.setItem('vibeDiaryEntries', JSON.stringify(entries));
+  }, [entries]);
+
+  // Simple keyword-based sentiment analysis for Korean text
+  const analyzeSentiment = (text) => {
+    const keywords = {
+      happy: ['행복', '기쁨', '좋아', '신나', '즐거', '사랑', '웃음', '성공', '만족', '뿌듯', '최고', '럭키', '감사', '설레'],
+      sad: ['슬픔', '눈물', '우울', '힘들', '아파', '괴로', '실망', '후회', '상처', '외로', '그리', '포기', '한숨'],
+      angry: ['화나', '짜증', '분노', '미워', '싫어', '답답', '열받', '망했', '최악', '용서', '배신'],
+      anxious: ['걱정', '불안', '긴장', '무서', '두려', '고민', '초조', '떨려', '막막'],
+      calm: ['평온', '휴식', '산책', '여유', '차분', '낮잠', '보통', '그냥', '무난', '공부', '독서', '명상']
+    };
+
+    let scores = { happy: 0, sad: 0, angry: 0, anxious: 0, calm: 0 };
+    
+    // Count matches
+    Object.keys(keywords).forEach(mood => {
+      keywords[mood].forEach(word => {
+        if (text.includes(word)) scores[mood]++;
+      });
+    });
+
+    // Determine highest score
+    let maxScore = -1;
+    let detectedMood = 'calm'; // Default
+
+    Object.keys(scores).forEach(mood => {
+      if (scores[mood] > maxScore) {
+        maxScore = scores[mood];
+        detectedMood = mood;
+      }
+    });
+
+    // If no distinct emotion found and text is short/neutral
+    if (maxScore === 0) detectedMood = 'calm';
+
+    return getMoodConfig(detectedMood);
+  };
+
+  const getMoodConfig = (mood) => {
+    switch (mood) {
+      case 'happy':
+        return { 
+          id: 'happy', 
+          label: '행복함', 
+          icon: <Sun className="w-8 h-8 text-yellow-600" />, 
+          color: 'bg-yellow-100 border-yellow-300', 
+          textColor: 'text-yellow-800',
+          advice: '오늘의 긍정적인 에너지를 꼭 기억하세요! 멋진 하루였네요.' 
+        };
+      case 'sad':
+        return { 
+          id: 'sad', 
+          label: '우울함', 
+          icon: <CloudRain className="w-8 h-8 text-blue-600" />, 
+          color: 'bg-blue-100 border-blue-300', 
+          textColor: 'text-blue-800',
+          advice: '힘든 날이었군요. 따뜻한 차 한 잔과 함께 푹 쉬는 건 어떨까요?' 
+        };
+      case 'angry':
+        return { 
+          id: 'angry', 
+          label: '화남', 
+          icon: <Flame className="w-8 h-8 text-red-600" />, 
+          color: 'bg-red-100 border-red-300', 
+          textColor: 'text-red-800',
+          advice: '잠시 심호흡을 해보세요. 감정은 파도처럼 지나갈 거예요.' 
+        };
+      case 'anxious':
+        return { 
+          id: 'anxious', 
+          label: '불안함', 
+          icon: <Frown className="w-8 h-8 text-purple-600" />, 
+          color: 'bg-purple-100 border-purple-300', 
+          textColor: 'text-purple-800',
+          advice: '너무 많은 걱정은 내려놓으세요. 당신은 충분히 잘하고 있습니다.' 
+        };
+      default:
+        return { 
+          id: 'calm', 
+          label: '평온함', 
+          icon: <Moon className="w-8 h-8 text-emerald-600" />, 
+          color: 'bg-emerald-100 border-emerald-300', 
+          textColor: 'text-emerald-800',
+          advice: '잔잔하고 평화로운 하루였네요. 이 평온함을 즐기세요.' 
+        };
+    }
+  };
+
+  const handleAnalyze = () => {
+    if (!inputText.trim()) return;
+
+    setIsAnalyzing(true);
+    
+    // Simulate API delay for UX
+    setTimeout(() => {
+      const moodResult = analyzeSentiment(inputText);
+      setCurrentMood(moodResult);
+      
+      const newEntry = {
+        id: Date.now(),
+        date: new Date().toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' }),
+        timestamp: new Date(),
+        text: inputText,
+        mood: moodResult
+      };
+
+      setEntries([newEntry, ...entries]);
+      setIsAnalyzing(false);
+      setInputText(''); // Clear input but keep mood result visible
+    }, 1200);
+  };
+
+  const handleDelete = (id) => {
+    setEntries(entries.filter(entry => entry.id !== id));
+  };
+
+  const renderStats = () => {
+    const stats = { happy: 0, sad: 0, angry: 0, anxious: 0, calm: 0 };
+    entries.forEach(e => {
+      if (stats[e.mood.id] !== undefined) stats[e.mood.id]++;
+    });
+
+    const total = entries.length || 1; // avoid division by zero
+
+    return (
+      <div className="space-y-4 animate-fade-in">
+        <h3 className="text-xl font-bold text-gray-800 mb-4">내 감정 통계</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <StatCard label="행복" count={stats.happy} total={total} color="bg-yellow-100" textColor="text-yellow-800" />
+          <StatCard label="평온" count={stats.calm} total={total} color="bg-emerald-100" textColor="text-emerald-800" />
+          <StatCard label="우울" count={stats.sad} total={total} color="bg-blue-100" textColor="text-blue-800" />
+          <StatCard label="불안" count={stats.anxious} total={total} color="bg-purple-100" textColor="text-purple-800" />
+          <StatCard label="분노" count={stats.angry} total={total} color="bg-red-100" textColor="text-red-800" />
+        </div>
+      </div>
+    );
+  };
+
+  const StatCard = ({ label, count, total, color, textColor }) => (
+    <div className={`p-4 rounded-xl ${color} flex flex-col items-center justify-center shadow-sm`}>
+      <span className={`font-semibold ${textColor}`}>{label}</span>
+      <span className={`text-2xl font-bold ${textColor}`}>{count}회</span>
+      <span className="text-xs text-gray-500 mt-1">{Math.round((count / total) * 100)}%</span>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans text-gray-800 flex flex-col md:flex-row">
+      
+      {/* Sidebar Navigation */}
+      <nav className="md:w-64 bg-white border-r border-gray-200 p-6 flex flex-col shadow-sm z-10">
+        <div className="flex items-center gap-3 mb-10">
+          <div className="bg-indigo-600 p-2 rounded-lg">
+            <Book className="text-white w-6 h-6" />
+          </div>
+          <h1 className="text-xl font-bold text-gray-800 tracking-tight">Vibe Diary</h1>
+        </div>
+
+        <div className="space-y-2 flex-1">
+          <NavButton 
+            active={view === 'write'} 
+            onClick={() => setView('write')} 
+            icon={<Plus size={20} />} 
+            label="일기 쓰기" 
+          />
+          <NavButton 
+            active={view === 'history'} 
+            onClick={() => setView('history')} 
+            icon={<Calendar size={20} />} 
+            label="지난 기록" 
+          />
+          <NavButton 
+            active={view === 'stats'} 
+            onClick={() => setView('stats')} 
+            icon={<BarChart2 size={20} />} 
+            label="감정 통계" 
+          />
+        </div>
+
+        <div className="mt-auto pt-6 border-t border-gray-100 text-xs text-gray-400 text-center">
+          오늘의 기분을 기록해보세요
+        </div>
+      </nav>
+
+      {/* Main Content Area */}
+      <main className="flex-1 p-4 md:p-8 overflow-y-auto max-h-screen">
+        <div className="max-w-2xl mx-auto">
+          
+          {/* VIEW: WRITE */}
+          {view === 'write' && (
+            <div className="animate-fade-in space-y-6">
+              <div className="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+                <h2 className="text-2xl font-bold mb-2">오늘 하루는 어땠나요?</h2>
+                <p className="text-gray-500 mb-6 text-sm">솔직한 이야기를 들려주세요. AI가 기분을 분석해드릴게요.</p>
+                
+                <textarea
+                  className="w-full h-48 p-4 rounded-xl border border-gray-200 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all resize-none outline-none text-lg leading-relaxed placeholder-gray-300"
+                  placeholder="예: 오늘 맛있는 점심을 먹어서 기분이 너무 좋았어. 친구랑 얘기도 많이 하고 산책도 했더니 상쾌해."
+                  value={inputText}
+                  onChange={(e) => setInputText(e.target.value)}
+                />
+
+                <div className="mt-4 flex justify-end">
+                  <button
+                    onClick={handleAnalyze}
+                    disabled={isAnalyzing || !inputText.trim()}
+                    className={`flex items-center gap-2 px-6 py-3 rounded-full font-semibold transition-all shadow-md
+                      ${inputText.trim() 
+                        ? 'bg-indigo-600 hover:bg-indigo-700 text-white transform hover:scale-105' 
+                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+                  >
+                    {isAnalyzing ? (
+                      <>
+                        <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                        분석 중...
+                      </>
+                    ) : (
+                      <>
+                        <Send size={18} />
+                        분석 및 저장
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {/* Analysis Result Card */}
+              {currentMood && !isAnalyzing && (
+                <div className={`transform transition-all duration-500 ease-out translate-y-0 opacity-100`}>
+                  <div className={`p-6 rounded-2xl border ${currentMood.color} shadow-lg flex flex-col md:flex-row gap-6 items-center md:items-start`}>
+                    <div className="bg-white p-4 rounded-full shadow-sm">
+                      {currentMood.icon}
+                    </div>
+                    <div className="flex-1 text-center md:text-left">
+                      <div className="flex items-center justify-center md:justify-start gap-3 mb-2">
+                        <span className="text-sm font-bold uppercase tracking-wider text-gray-500">Analysis Result</span>
+                        <span className={`px-3 py-1 rounded-full text-xs font-bold bg-white/50 ${currentMood.textColor}`}>
+                          {currentMood.label}
+                        </span>
+                      </div>
+                      <h3 className={`text-xl font-bold mb-2 ${currentMood.textColor}`}>
+                        "{currentMood.label}" 바이브가 느껴지네요
+                      </h3>
+                      <p className="text-gray-700 leading-relaxed">
+                        {currentMood.advice}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* VIEW: HISTORY */}
+          {view === 'history' && (
+            <div className="space-y-6 animate-fade-in">
+              <h2 className="text-2xl font-bold mb-6">지난 다이어리</h2>
+              {entries.length === 0 ? (
+                <div className="text-center py-20 bg-white rounded-2xl border border-dashed border-gray-300">
+                  <Book className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                  <p className="text-gray-500">아직 작성된 일기가 없습니다.</p>
+                  <button onClick={() => setView('write')} className="text-indigo-600 font-semibold mt-2 hover:underline">
+                    첫 일기 쓰러 가기
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {entries.map((entry) => (
+                    <div key={entry.id} className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 hover:shadow-md transition-shadow group">
+                      <div className="flex justify-between items-start mb-3">
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2 rounded-lg ${entry.mood.color}`}>
+                            {React.cloneElement(entry.mood.icon, { className: `w-5 h-5 ${entry.mood.textColor.replace('text-', 'text-opacity-80 text-')}` })}
+                          </div>
+                          <div>
+                            <h4 className="font-bold text-gray-800">{entry.date}</h4>
+                            <span className={`text-xs px-2 py-0.5 rounded-full ${entry.mood.color} ${entry.mood.textColor}`}>
+                              {entry.mood.label}
+                            </span>
+                          </div>
+                        </div>
+                        <button 
+                          onClick={() => handleDelete(entry.id)}
+                          className="text-gray-300 hover:text-red-500 transition-colors p-2"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      <p className="text-gray-600 text-sm leading-relaxed line-clamp-3">
+                        {entry.text}
+                      </p>
+                      <div className="mt-3 pt-3 border-t border-gray-50 text-xs text-gray-400">
+                         {entry.mood.advice}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* VIEW: STATS */}
+          {view === 'stats' && renderStats()}
+
+        </div>
+      </main>
+    </div>
+  );
+};
+
+const NavButton = ({ active, onClick, icon, label }) => (
+  <button
+    onClick={onClick}
+    className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all font-medium text-sm
+      ${active 
+        ? 'bg-indigo-50 text-indigo-700' 
+        : 'text-gray-500 hover:bg-gray-50 hover:text-gray-900'}`}
+  >
+    {icon}
+    <span>{label}</span>
+  </button>
+);
+
+export default App;
